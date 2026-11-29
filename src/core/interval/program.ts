@@ -1,5 +1,5 @@
 import type {MathNode} from 'mathjs';
-import {parseComplexAst} from '../syntax/ast';
+import {readIntervalAst} from './syntax';
 import {readDocument,type MathDocument,type ExpressionSource} from '../syntax/document';
 import {diagnosis,type Diagnostic} from '../diagnostics';
 import {diagnosticOf,type MathResult,type Validation,type IntervalEvidence} from '../results';
@@ -18,18 +18,8 @@ const inverses=new WeakMap<MathDocument,IntervalMobiusProgram>();
 const numbers=new WeakMap<MathDocument,IntervalProgram>(),regions=new WeakMap<MathDocument,IntervalRegionProgram>();
 const unwrap=(n:MathNode):Node=>n.type==='ParenthesisNode'?unwrap((n as Node).content):n as Node;
 const unsupported=(message:string)=>new R.IntervalFailure('operation','unsupported-interval-operation',message);
-// Only a numeric lexer: mathjs remains responsible for expression structure.
-// Preserve decimal tokens BEFORE mathjs turns them into rounded Number values.
-function exactAst(document:MathDocument):{root:MathNode;literals:Map<string,R.Interval>} {
- const literals=new Map<string,R.Interval>();let source='',i=0;
- while(i<document.normalized.length){const rest=document.normalized.slice(i),identifier=/^[A-Za-z_][A-Za-z_0-9]*/.exec(rest),number=/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest);
-  if(identifier){if(identifier[0].startsWith('__interval_literal_'))throw unsupported('Зарезервированное имя интервального литерала.');source+=identifier[0];i+=identifier[0].length;}
-  else if(number){const key='__interval_literal_'+literals.size;literals.set(key,R.decimal(number[0]));source+='('+key+')';i+=number[0].length;}
-  else source+=document.normalized[i++];
- }return {root:parseComplexAst(source),literals};
-}
 function builders(document:MathDocument){
- const {root,literals}=exactAst(document);
+ const {root,literals}=readIntervalAst(document);
  function numeric(root:MathNode):Numeric {
   const n=unwrap(root);
   if(n.type==='SymbolNode'){

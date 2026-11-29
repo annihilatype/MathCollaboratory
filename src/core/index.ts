@@ -15,3 +15,5 @@ export {contains,partsOf,intersectRegions,unionRegions,type Region,type RegionCo
 export * from './interval/index';
 
 export {analyzeSourceBox} from './regions/inverse';
+
+export * from './roots/index';

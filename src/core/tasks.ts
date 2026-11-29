@@ -1,3 +1,4 @@
+import {isSerializable} from './serialization';
 import {compileMapping,bindMapping} from './compile';
 import {mathAlgorithms,mapRegionImage} from './algorithms';
 import {valueOf,FLOAT64,diagnosticOf,uncertain,approximate,type MathResult,type Validation} from './results';
@@ -12,18 +13,7 @@ export type RegionImageData={kind:'analytic-region';region:Region}|{kind:'sample
 export type TaskStep<T>={id:string;state:'pending';evaluations:number}|{id:string;state:'completed'|'cancelled';result:MathResult<T>};
 export type ReadonlyData<T> = T extends object?{readonly [P in keyof T]:ReadonlyData<T[P]>}:T;
 export interface ComputationTask<T,Input extends TaskRequestBase=RegionImageRequest>{readonly id:string;readonly input:ReadonlyData<Input>;step:(work?:number)=>TaskStep<T>;cancel:(reason?:string)=>void}
-/** JSON-safe data only: no AST instances, closures, NaN/Infinity or cycles. */
-export function isSerializable(value:unknown):boolean {
- const seen=new Set<object>();let size=0;
- function visit(v:unknown,depth:number):boolean {
-  if(++size>12000||depth>40)return false;
-  if(v===null||typeof v==='string'||typeof v==='boolean')return true;
-  if(typeof v==='number')return Number.isFinite(v);
-  if(typeof v!=='object'||seen.has(v))return false;
-  if(!Array.isArray(v)&&Object.getPrototypeOf(v)!==Object.prototype&&Object.getPrototypeOf(v)!==null)return false;
-  seen.add(v);const valid=Object.values(v).every(x=>visit(x,depth+1));seen.delete(v);return valid;
- }return visit(value,0);
-}
+export {isSerializable} from './serialization';
 function validRegion(r:Region,depth=0):boolean{
  if(!r||r.kind!=='region'||depth>2||!Array.isArray(r.constraints)||r.constraints.length>24||!Array.isArray(r.excluded)||r.excluded.length>48)return false;
  if(!r.constraints.every(q=>q&&[q.a,q.b,q.c,q.d].every(Number.isFinite)&&typeof q.strict==='boolean'))return false;

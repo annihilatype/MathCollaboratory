@@ -83,3 +83,19 @@ export function decimal(text:string):Interval {
  let lo=0n,hi=0x7fefffffffffffffn;while(hi-lo>1n){const mid=(lo+hi)/2n;bytes.setBigUint64(0,mid);if(compareRational(bytes.getFloat64(0),n,d)<=0)lo=mid;else hi=mid;}
  bytes.setBigUint64(0,lo);const lower=bytes.getFloat64(0);return interval(lower,compareRational(lower,n,d)===0?lower:nextUp(lower));
 }
+
+/** Enclose an exact rational; the floating quotient is a seed, not evidence. */
+export function rational(n:bigint,d:bigint):Interval {
+ if(d===0n)throw new IntervalFailure('domain','zero-rational-denominator','Нулевой точный знаменатель.');
+ if(d<0n){n=-n;d=-d;}if(n<0n)return negate(rational(-n,d));if(n===0n)return interval(0);
+ if(compareRational(Number.MAX_VALUE,n,d)<0)return interval(Number.MAX_VALUE,Infinity);
+ const seed=Number(n)/Number(d);
+ if(Number.isFinite(seed)){
+  const c=compareRational(seed,n,d);if(c===0)return interval(seed);
+  const lo=c<0?seed:Math.max(0,nextDown(seed)),hi=c>0?seed:nextUp(seed);
+  if(Number.isFinite(hi)&&compareRational(lo,n,d)<=0&&compareRational(hi,n,d)>=0)return interval(lo,hi);
+ }
+ let lo=0n,hi=0x7fefffffffffffffn;
+ while(hi-lo>1n){const mid=(lo+hi)/2n;bytes.setBigUint64(0,mid);if(compareRational(bytes.getFloat64(0),n,d)<=0)lo=mid;else hi=mid;}
+ bytes.setBigUint64(0,lo);const lower=bytes.getFloat64(0);return interval(lower,compareRational(lower,n,d)===0?lower:nextUp(lower));
+}

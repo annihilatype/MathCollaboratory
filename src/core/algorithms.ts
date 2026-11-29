@@ -8,11 +8,20 @@ import {FLOAT64,approximate,uncertain,type MathResult} from './results';
 import {contains} from './regions/model';
 import {inputError} from './results';
 import {diagnosis} from './diagnostics';
+import {encloseHolomorphic,type HolomorphicProgram} from './roots/holomorphic';
+import {verifyRootBox} from './roots/krawczyk';
+import {prepareRootIsolationTask} from './roots/tasks';
+import type {RootBox,RootRequest,Matrix2} from './roots/types';
+import type {BoundHolomorphic} from './roots/holomorphic';
+import type {RealScope} from './types';
 export type AlgorithmCategory='analytic-transform'|'equation-solving'|'complex-preimages'|'interval-arithmetic'|'integration'|'differentiation'|'ode'|'geometry'|'adaptive-sampling';
 export interface Algorithm<Input,Output>{id:string;category:AlgorithmCategory;description:string;execute:(input:Input)=>Output}
 export function defineAlgorithm<I,O>(algorithm:Algorithm<I,O>):Readonly<Algorithm<I,O>>{return Object.freeze(algorithm);}
 // Only implemented methods are registered. Future categories promise no capability.
 export const mathAlgorithms={
+ verifiedHolomorphicDerivative:defineAlgorithm({id:'holomorphic-interval-ad-v1',category:'differentiation',description:'Интервальные значение и голоморфная производная исходного алгебраического AST.',execute:({program,box,parameters}:{program:HolomorphicProgram;box:RootBox;parameters?:RealScope})=>encloseHolomorphic(program,box,parameters)}),
+ verifiedComplexRootBox:defineAlgorithm({id:'complex-krawczyk-box-v1',category:'equation-solving',description:'Достаточные интервальные критерии отсутствия, существования и единственности в прямоугольнике.',execute:({program,box,target,inverse}:{program:BoundHolomorphic;box:RootBox;target?:ComplexCoordinate;inverse?:Matrix2})=>verifyRootBox(program,box,target,inverse)}),
+ verifiedRootIsolation:defineAlgorithm({id:'complex-krawczyk-isolation-v1',category:'equation-solving',description:'Пошаговая изоляция полиномиальных/рациональных корней с отдельным доказательством полноты.',execute:(input:RootRequest)=>prepareRootIsolationTask(input)}),
  verifiedRegionClassification:defineAlgorithm({id:'region-coefficients-interval-v1',category:'interval-arithmetic',description:'Верифицированная классификация заданных двоичных коэффициентов, без заявления о точности их прежней нормализации.',execute:({region,box,fallback=false}:{region:Region;box:import('./regions/inverse').Box;fallback?:boolean})=>analyzeSourceBox(region,box,fallback)}),
  verifiedSubdivision:defineAlgorithm({id:'region-predicate-interval-v1',category:'interval-arithmetic',description:'Проверка исходного AST области или прообраза с сохранением десятичных литералов.',execute:(input:IntervalSubdivisionRequest)=>prepareIntervalSubdivision(input)}),
  regionImage:defineAlgorithm<{region:Region;mapping:ComplexMapping},MathResult<RegionImage>>({id:'region-image-v1',category:'analytic-transform',description:'Аналитические семейства с переходом к обратному численному плану.',execute:({region,mapping})=>{
