@@ -148,4 +148,12 @@ describe('resource-controlled serializable tasks and registry',()=>{
   expect(mathAlgorithms.verifiedHolomorphicDerivative.execute({program:program('z^2'),box:box(1,2)}).kind).toBe('interval-confirmed');
   expect(mathAlgorithms.verifiedComplexRootBox.execute({program:bound('z'),box:box(-1,1)})).toMatchObject({kind:'interval-confirmed',enclosure:{status:'unique-root'}});
  });
+ it('keeps cancellation metadata consistent and result messages bounded for large shared scopes',()=>{
+  const task=ok(prepareRootIsolationTask(request('(z-1)^2*(z+1)',{initialGuesses:[{re:-1,im:0}],options:{maxIterations:1,maxDepth:32,maxEvaluations:1000}})));
+  for(let i=0;i<1000;i++){const next=task.step(1);expect(next.state).toBe('pending');if(next.state==='pending'&&next.evaluations>=30)break;}
+  task.cancel('new parameters');const cancelled=task.step();expect(cancelled.state).toBe('cancelled');if(cancelled.state==='pending')throw new Error('not cancelled');
+  const d=roots(cancelled.result);expect(d.confirmed.length).toBeGreaterThan(0);expect(d.complete).toBe(false);expect(d.completeness.confirmedSimpleRoots).toBe(d.confirmed.length);
+  const parameters={...Object.fromEntries(Array.from({length:11900},(_,j)=>['a'+j,j])),a:2},input=request('a*z-1',{parameters});expect(isSerializable(input)).toBe(true);
+  const r=solve('a*z-1',{parameters});expect(roots(r).parameters).toEqual({a:2});expect(isSerializable(r)).toBe(true);
+ });
 });

@@ -241,7 +241,8 @@ rational equation. Nonfinite approximate values are omitted or `null`.
 
 Requests/results are JSON-safe plain data: no AST, closures, BigInt, NaN or
 infinite endpoints. Compiled programs remain in-process objects, never messages.
-Request data is cloned and frozen. Repeated steps after completion/cancellation
+Request data is cloned and frozen; results retain the parameter values actually
+used by the expression, rather than unrelated values from a shared scope. Repeated steps after completion/cancellation
 return the same terminal result. Future Worker transport can reconstruct a task
 from its request without changing the mathematics.
 
@@ -295,7 +296,8 @@ Gaussian coefficients and parameters; degree degeneration and exact decimals;
 zero/constant polynomials; repeated and near-coincident roots; edge roots,
 root-free boxes, singular preconditioners, original poles and holes, Joukowski,
 overflow and precision floors; budgets, snapshotting, cancellation and JSON
-round-trips. An independent rational oracle parses binary strings instead of
+round-trips, partial-result counters after cancellation, and serialization with a
+large shared parameter scope. An independent rational oracle parses binary strings instead of
 using the implementation's bit decomposition or derivative builder, and checks
 interval values/derivatives and a real matrix Krawczyk map against exact rational
 values. Tests check negative cases as well as successful certificates.
@@ -309,7 +311,7 @@ methods. None of those missing capabilities is simulated in the renderer here.
 
 ## Validation results (local)
 
-- All **560 Vitest tests**, including **26 new solver/reference tests**, pass.
+- All **561 Vitest tests**, including **27 new solver/reference tests**, pass.
   The existing 534 tests and their assertions remain intact.
 - TypeScript for the application and DOM-free core passes; production build passes.
   The existing JSXGraph dependency-eval and large-bundle warnings remain.

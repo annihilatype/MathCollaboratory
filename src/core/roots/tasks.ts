@@ -42,7 +42,11 @@ export function prepareRootIsolationTask(request: RootRequest): Validation<Compu
 }
 function createTask(input: RootRequest, options: RootOptions, program: HolomorphicProgram, bound: BoundHolomorphic): ComputationTask<RootIsolationData, RootRequest> {
     const target = input.target ?? { re: 0, im: 0 }, resources = { evaluations: 0, algebraOperations: 0, iterations: 0, subdivisions: 0 };
-    const data: RootIsolationData = { algorithm: 'complex-krawczyk-isolation-v1', source: { ...program.document.source }, parameters: { ...input.parameters }, target: { ...target }, degree: null, rootBound: null, domainRestrictions: [], solutionKind: 'unknown', confirmed: [], candidates: [], unresolved: [], complete: false, completeness: { criterion: 'not-proved', degree: null, confirmedSimpleRoots: 0 }, resources, limits: { ...options } };
+    // Only relevant values are needed to replay a certificate. An unrelated
+    // large application-wide scope must not overflow the result's JSON budget.
+    const parameters: Record<string, number> = {};
+    for (const name of program.document.parameters) parameters[name] = input.parameters![name];
+    const data: RootIsolationData = { algorithm: 'complex-krawczyk-isolation-v1', source: { ...program.document.source }, parameters, target: { ...target }, degree: null, rootBound: null, domainRestrictions: [], solutionKind: 'unknown', confirmed: [], candidates: [], unresolved: [], complete: false, completeness: { criterion: 'not-proved', degree: null, confirmedSimpleRoots: 0 }, resources, limits: { ...options } };
     let exhausted = false, analytic = false, final: TaskStep<RootIsolationData> | undefined, cancelled: string | undefined, failureReason: Diagnostic | undefined;
     const diagnostic = (kind: Diagnostic['kind'], code: string, message: string) => diagnosis(kind, code, message);
     function tick() { if (resources.evaluations >= options.maxEvaluations) {
@@ -90,6 +94,7 @@ function createTask(input: RootRequest, options: RootOptions, program: Holomorph
             }
         }
         data.confirmed.push(cert);
+        data.completeness.confirmedSimpleRoots = data.confirmed.length;
         return true;
     }
     function complete(degree: number): boolean {
