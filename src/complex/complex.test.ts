@@ -10,11 +10,12 @@ describe('Controlled complex arithmetic', () => {
     ['(2+3i)-(1-i)',1,4], ['(1+i)/(1-i)',0,1], ['i^{-1}',0,-1],
     ['conj(2+3i)',2,-3], ['arg(i)',Math.PI/2,0], ['Re(1+2i)',1,0], ['Im(1+2i)',2,0],
     ['\\frac{1+i}{1-i}',0,1], ['\\overline{1+i}',1,-1], ['\\operatorname{abs}(3+4i)',5,0],
+    ['i^0.5',Math.SQRT1_2,Math.SQRT1_2], ['i^1001',0,1],
   ])('%s', (input,re,im) => {
     const z = evaluateComplex(complexSource(input as string));
     expect(z.re).toBeCloseTo(re as number,12); expect(z.im).toBeCloseTo(im as number,12);
   });
-  it.each(['1/0','1/(i-i)','0^-1','arg(0)','i^0.5','x','z','a=1','import("x")','random()','[1,2]','i[0]','2;3','constructor(i)','i^1001','\\unknown{1}'])('rejects %s', s => expect(()=>parseComplexGeometry(s)).toThrow());
+  it.each(['1/0','1/(i-i)','0^-1','arg(0)','x','z','a=1','import("x")','random()','[1,2]','i[0]','2;3','constructor(i)','\\unknown{1}'])('rejects %s', s => expect(()=>parseComplexGeometry(s)).toThrow());
 });
 describe('Complex geometry', () => {
   it.each([['z=2+3i',2,3],['z=-1-i',-1,-1],['z=3',3,0],['z=2i',0,2]])('%s', (s,re,im) => {

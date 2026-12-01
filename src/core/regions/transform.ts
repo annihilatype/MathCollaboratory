@@ -1,3 +1,4 @@
+import type {PredicateRegion} from './predicate';
 import { inversePipeline } from './pipeline';
 import { diagnosis,type Diagnostic } from '../diagnostics';
 import { complex, add, subtract, multiply, divide, conj, type Complex, type MathNode } from 'mathjs';
@@ -79,14 +80,17 @@ export function describeRegionTransform(root:MathNode,parameters:Readonly<Record
   catch(e){const error=e as Error&{kind?:Diagnostic['kind'];code?:string};return {diagnostic:diagnosis(error.kind??'operation',error.code??'inverse-plan',error.message)};}
 }
 export interface RegionImage { region:Region|null; notice:string; accuracy:'exact'|'approximate'|'unsupported'; approximation?:InversePlan; diagnostic?:Diagnostic }
-export function mapRegion(region:Region,mapping:ComplexMapping):RegionImage {
+export function mapRegion(region:Region|PredicateRegion,mapping:ComplexMapping):RegionImage {
+  if(region.kind==='predicate-region'){const diagnostic=diagnosis('operation','predicate-image-algorithm','Выражение отображения и исходный предикат поддерживаются. Полное построение образа общей области будет добавлено в v0.6.4; граница или набор исходных точек не заменяют полный образ.');return {region:null,accuracy:'unsupported',notice:diagnostic.message,diagnostic};}
+
+  const sourceRegion:Region=region;
   const m=mapping.regionTransform;
   const problem=mapping.regionDiagnostic??diagnosis('operation','inverse-operation','Для этой операции пока нет полного обратного плана заливки.');
   const unsupported:RegionImage={region:null,accuracy:'unsupported',notice:`Образ области не закрашен: ${problem.message}`,diagnostic:problem};
   if(!m)return unsupported;
   function approximate():RegionImage {
     if(!m)return unsupported;
-    const result=explainInversePlan(region,m),approximation=result.plan;
+    const result=explainInversePlan(sourceRegion,m),approximation=result.plan;
     if(!approximation)return {...unsupported,diagnostic:result.diagnostic,notice:`Образ области не закрашен: ${result.diagnostic?.message}`};
     return {region:null,approximation,accuracy:'approximate',notice:'Приближённый образ: заливка основана на эвристических ограждениях float64; штриховка обозначает численную неопределённость у границ или особенностей.',diagnostic:diagnosis('uncertain','floating-enclosure','Проверка принадлежности через все допустимые обратные ветви; пограничные ячейки требуют уточнения.')};
   }

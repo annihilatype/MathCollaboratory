@@ -10,10 +10,12 @@ export type GeometryDefinition=
  | {kind:'excluded-point';point:SyntaxReference}
  | {kind:'excluded-segment'|'segment';start:SyntaxReference;end:SyntaxReference}
  | {kind:'value';term:SyntaxReference};
+/** A future object restriction is a separate predicate, never implicit multiplication. */
+export interface ObjectRestriction {predicate:GeometryDefinition;domain:DomainDescription}
 /** Open semantic layer: future systems/ODEs extend this map, not the parser AST. */
 export interface SemanticObjectBase {kind:string;domain:DomainDescription}
 export interface MathematicalObjects {
- scalar:{kind:'scalar';field:'real'|'complex';variables:readonly string[];parameters:readonly string[];domain:DomainDescription};
+ scalar:{kind:'scalar';restriction?:ObjectRestriction;field:'real'|'complex';variables:readonly string[];parameters:readonly string[];domain:DomainDescription};
  geometry:{kind:'geometry';variable:'z';parameters:readonly string[];definition:GeometryDefinition;domain:DomainDescription};
 }
 export type MathematicalObject=MathematicalObjects[keyof MathematicalObjects]&SemanticObjectBase;

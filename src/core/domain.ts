@@ -24,7 +24,7 @@ export function checkDomain(program:CompiledExpression,point:number|ComplexCoord
    if(test.rule==='nonnegative')valid=a.im===0&&a.re>=0;
    if(test.rule==='unit-interval')valid=a.im===0&&Math.abs(a.re)<=1;
    if(test.rule==='defined-power'){
-    if(!real&&(b.im!==0||!Number.isInteger(b.re)||Math.abs(b.re)>1000)){const reason=diagnosis('operation','integer-power','Область общей комплексной степени требует выбора ветви; текущий вычислитель поддерживает целые показатели −1000…1000.');return {kind:'unsupported',reason,diagnostics:[reason]};}
+
     valid=real?(a.re!==0?(a.re>=0||Number.isInteger(b.re)):b.re>=0):((a.re!==0||a.im!==0)||b.re>0);
    }
    if(test.rule==='nonzero-cos'||test.rule==='nonzero-cosh'||test.rule==='nonzero-atan-denominator'){

@@ -1,3 +1,4 @@
+import {EXPRESSION_LIMITS} from '../core/limits';
 import { describe, expect, it } from 'vitest';
 import { parseExpression } from './expression';
 import { decodeState, initialState, normalizeParameter } from '../state/store';
@@ -17,12 +18,12 @@ describe('v0.1.1 regressions', () => {
   });
   it('recovers healthy records, settings and parameters independently', () => {
     const s = initialState(); s.theme = 'dark'; s.parameters.a.value = 3;
-    s.expressions.push({ ...s.expressions[0], id: 'long', latex: 'x'.repeat(501) });
+    s.expressions.push({ ...s.expressions[0], id: 'long', latex: 'x'.repeat(EXPRESSION_LIMITS.sourceLength+1) });
     const raw = { ...s, expressions: [...s.expressions, null, s.expressions[0]], parameters: { ...s.parameters, b: { value: 1, min: 5, max: 0, step: -1 } } };
     const recovered = decodeState(JSON.stringify(raw));
     expect(recovered.theme).toBe('dark'); expect(recovered.parameters).toEqual(s.parameters);
     expect(recovered.expressions.slice(0, 2)).toEqual(s.expressions.slice(0, 2));
-    expect(recovered.expressions[2].latex).toHaveLength(501);
+    expect(recovered.expressions[2].latex).toHaveLength(EXPRESSION_LIMITS.sourceLength+1);
     expect(recovered.expressions).toHaveLength(3);
     expect(() => parseExpression(recovered.expressions[2].latex)).toThrow(/слишком длинное/);
   });

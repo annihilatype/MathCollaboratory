@@ -25,7 +25,7 @@ export function interpretSemantics(document:MathDocument):{object:MathematicalOb
  function condition(rule:DomainRule,nodes:MathNode[],path:string,offset=0){tests.push({rule,nodes});conditions.push({rule,operands:nodes.map((n,i)=>reference(n,(path?path+'.':'')+'args['+(i+offset)+']')),description:descriptions[rule]});}
  walkAst(document.ast,(node,path)=>{const n=node as MathNode&{op:string;args:MathNode[];name:string};
   if(node.type==='OperatorNode'&&n.op==='/'){condition('nonzero',[n.args[1]],path,1);features.push({kind:'pole-candidate',at:reference(node,path),description:'Нули знаменателя; сокращение не восстанавливает исключённые точки исходной записи.'});}
-  if(node.type==='OperatorNode'&&n.op==='^'&&!isEuler(n.args[0]))condition('defined-power',n.args,path);
+  if(node.type==='OperatorNode'&&n.op==='^'&&!isEuler(n.args[0])){condition('defined-power',n.args,path);if(!real)features.push({kind:'branch-cut',at:reference(node,path),description:'Общая степень использует exp(w Log(z)), Arg(z) ∈ (−π,π]; целые степени вычисляются непосредственно.'});}
   if(node.type!=='FunctionNode')return;const name=canonicalName(n.name),a=n.args[0];if(!a)return;
   if(['ln','log','arg'].includes(name))condition(real&&name!=='arg'?'positive':'nonzero',[a],path);
   if(name==='sqrt'&&real)condition('nonnegative',[a],path);

@@ -17,3 +17,10 @@ export * from './interval/index';
 export {analyzeSourceBox} from './regions/inverse';
 
 export * from './roots/index';
+
+export * from './limits';
+export {DEFAULT_SERIALIZATION_BUDGET,type SerializationBudget} from './serialization';
+export {compilePredicate,predicateMembership,type PredicateRegion,type PredicateProgram,type BoundPredicate,type PredicateTruth} from './regions/predicate';
+export {preparePredicateTiling,DEFAULT_PREDICATE_SAMPLING,type PredicateSamplingRequest,type PredicateSamplingOptions,type PredicateTiling,type PredicateContour} from './regions/samplePredicate';
+
+export {DEFAULT_NUMERICAL_EVALUATION,type NumericalEvaluationOptions} from './evaluation/complex';

@@ -1,8 +1,11 @@
+import {checkNumericLiterals} from '../syntax/numericLiterals';
+import {compilePredicate} from '../regions/predicate';
+import {MathDiagnostic} from '../diagnostics';
 import type {Diagnostic} from '../diagnostics';
 import { geometrySource } from '../parameters';
 import { type MathNode } from 'mathjs';
 import { circleOffset } from './offset';
-import { setConditions } from '../regions/setNotation';
+import { setConditions,legacySetHeader } from '../regions/setNotation';
 import { parseRegion } from '../regions/parse';
 import type { Region, RegionTransform } from '../regions/model';
 import { complexSource, evaluateComplex, evaluateComplexNode, parseComplexAst } from '../evaluation/complex';
@@ -18,9 +21,21 @@ export function prepareGeometry(latex:string):GeometryProgram {
  const program=buildGeometry(latex);programs.set(latex,program);if(programs.size>128)programs.delete(programs.keys().next().value!);return program;
 }
 function buildGeometry(latex:string):GeometryProgram {
- const conditions=setConditions(latex),source=complexSource(conditions??latex).trim();
+ const conditions=setConditions(latex),source=complexSource(conditions??latex,conditions!==null).trim();
+ checkNumericLiterals(source);
  if(!source)throw new Error('Введите комплексное число или уравнение объекта.');
- if(conditions!==null||/[<>!]/.test(source)||/\b(?:and|or|notin)\b/.test(source)){const root=parseComplexAst(geometrySource(latex).source);return p=>parseRegion(root,p);}
+ if(conditions!==null||/[<>!]/.test(source)||/\b(?:and|or|notin)\b/.test(source)){
+  const root=parseComplexAst(geometrySource(latex).source),generic=compilePredicate(latex);
+  if(generic&&!generic.ok)throw new MathDiagnostic(generic.diagnostic.kind,generic.diagnostic.code,generic.diagnostic.message);
+  return p=>{
+   const bound=generic?.ok?generic.value.bind(p):undefined;
+   if(bound?.region.dimension==='unsupported-equality'&&!legacySetHeader(latex))return bound.region;
+   let angular=false;root.traverse(n=>{if(n.type==='FunctionNode'&&['arg','Arg'].includes((n as MathNode&{name:string}).name))angular=true;});
+   // Primary predicates use principal Arg. Legacy angular windows keep their saved convention.
+   if(bound&&conditions!==null&&angular&&!legacySetHeader(latex))return bound.region;
+   try{return parseRegion(root,p);}catch(e){if(bound&&conditions!==null&&bound.region.dimension!=='unsupported-equality')return bound.region;if(conditions===null&&e instanceof Error&&/разрешено только z|Допустимы сравнения/.test(e.message))throw new MathDiagnostic('syntax','region-braces','Для общей области заключите условия в фигурные скобки: {Re(z^2)<1}.');throw e;}
+  };
+ }
  const parts=source.split('=');if(parts.length>2)throw new Error('Ожидается одно равенство.');const left=parts[0].trim();
  if(parts.length===2&&left!=='z'){
   const rhs=parseComplexAst(parts[1]),line=/^(Re|Im|re|im)\s*\(\s*z\s*\)$/.exec(left);
@@ -32,5 +47,7 @@ function buildGeometry(latex:string):GeometryProgram {
  }
  const node=parseComplexAst(parts.length===2?parts[1]:source) as MathNode&{name:string;fn:MathNode;args:MathNode[]};
  if(parts.length===1&&node.type==='FunctionNode'&&node.fn.type==='SymbolNode'&&node.name==='segment'&&node.args.length===2)return p=>{const start=evaluateComplexNode(node.args[0],p),end=evaluateComplexNode(node.args[1],p);return {kind:'segment',start:{re:start.re,im:start.im},end:{re:end.re,im:end.im}};};
+ let dependsOnZ=false;node.traverse(n=>{if(n.type==='SymbolNode'&&(n as MathNode&{name:string}).name==='z')dependsOnZ=true;});
+ if(dependsOnZ)throw new MathDiagnostic('operation','function-editor-context','Это функция от z. Задайте её в поле w=f(z) режима «Отображение»; условие области запишите в {…}.');
  return p=>{const value=evaluateComplexNode(node,p);return {kind:'point',value:{re:value.re,im:value.im},modulus:Math.hypot(value.re,value.im),argument:value.re===0&&value.im===0?null:Math.atan2(value.im,value.re)};};
 }

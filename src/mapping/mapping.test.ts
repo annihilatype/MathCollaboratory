@@ -1,3 +1,4 @@
+import {EXPRESSION_LIMITS} from '../core/limits';
 import { it, expect, describe } from 'vitest';
 import { parseMapping } from './expression';
 import { parseComplexGeometry } from '../complex/geometry';
@@ -21,8 +22,8 @@ describe('Controlled complex mappings',()=>{
   });
   it.each(['import("x")','z=1','w=z=1','z[0]','[z]','foo(z)','x+z','2;3','z!','z<1'])('rejects %s before evaluation',s=>expect(()=>parseMapping(s)).toThrow());
   it('enforces length and AST budgets',()=>{
-    expect(()=>parseMapping('z'.repeat(501))).toThrow(/длинное/);
-    expect(()=>parseMapping(Array(50).fill('z').join('+'))).toThrow(/сложное/);
+    expect(()=>parseMapping('z'.repeat(EXPRESSION_LIMITS.sourceLength+1))).toThrow(/длинное/);
+    expect(()=>parseMapping(Array(EXPRESSION_LIMITS.astNodes).fill('z').join('+'))).toThrow(/сложное/);
   });
 });
 describe('Parametric curves and adaptive images',()=>{

@@ -1,3 +1,4 @@
+import {checkSourceLength} from '../limits';
 import type {MathNode} from 'mathjs';
 import {latexToExpression} from './realLatex';
 import {complexSource} from './complexLatex';
@@ -11,7 +12,7 @@ const documents=new Map<string,MathDocument>();
 export function readDocument(input:ExpressionSource):Validation<MathDocument>{
  try{
   if(!input||typeof input.text!=='string'||!['latex','expression'].includes(input.notation)||!['real','complex','mapping','geometry'].includes(input.role))throw new Error('Недопустимое описание математического выражения.');
-  if(input.text.length>500)throw new Error('Выражение слишком длинное (максимум 500 символов).');
+  checkSourceLength(input.text);
   const key=JSON.stringify([input.role,input.notation,input.text]),old=documents.get(key);if(old){documents.delete(key);documents.set(key,old);return {ok:true,value:old};}
   let normalized:string;
   if(input.notation==='expression')normalized=input.text;
