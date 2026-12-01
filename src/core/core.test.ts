@@ -76,7 +76,7 @@ describe('Evaluation domains and result guarantees',()=>{
  });
  it('never labels ordinary arithmetic as exact or verified',()=>{
   const result=evaluateReal(ok(compileReal('1+1')),0);expect(result).toMatchObject({kind:'approximate',value:2,accuracy:{arithmetic:'float64',certified:false,absoluteErrorBound:null}});
-  expect(evaluateComplex(ok(compileComplex('i^.5'))).kind).toBe('unsupported');expect(evaluateMapping(ok(compileMapping('a*z')),{re:1,im:0},{}).kind).toBe('input-error');
+  const root=evaluateComplex(ok(compileComplex('i^.5')));expect(root.kind).toBe('approximate');expect(valueOf(root)!.re).toBeCloseTo(Math.SQRT1_2,14);expect(valueOf(root)!.im).toBeCloseTo(Math.SQRT1_2,14);expect(evaluateMapping(ok(compileMapping('a*z')),{re:1,im:0},{}).kind).toBe('input-error');
   for(const s of ['z=1','import(z)','z[0]','[1,2]','z;z','constructor(z)'])expect(compileMapping(s).ok,s).toBe(false);
  });
  it('does not turn Euler powers into integer-power restrictions',()=>{

@@ -1,3 +1,4 @@
+import {EXPRESSION_LIMITS} from '../core/limits';
 import {trackEditor} from '../input/editorSession';
 import { useEffect, useRef, useState } from 'react';
 import { MathfieldElement } from 'mathlive';
@@ -20,7 +21,7 @@ export function MathEditor({ value, onChange, label, complexMode = false, mappin
     mf.value = value;
     mf.addEventListener('keydown', event=>{
       if(!complexRef.current||event.ctrlKey||event.metaKey||mf.mode!=='math')return;
-      if(event.key===' '&&/^(?:\\left\s*)?(?:\\lbrace|\\\{|\{)\s*z\s*:/.test(mf.value)){event.preventDefault();event.stopImmediatePropagation();mf.executeCommand(['insert','\\,']);return;}
+      if(event.key===' '&&/^(?:\\left\s*)?(?:\\lbrace|\\\{|\{)/.test(mf.value)){event.preventDefault();event.stopImmediatePropagation();mf.executeCommand(['insert','\\,']);return;}
       if(event.key!=='|')return;
       if(mf.selection.ranges.some(([a,b])=>a!==b))return;
       // MathLive 0.111.4 loses nested smart | fences inside lbrace/rbrace.
@@ -30,9 +31,9 @@ export function MathEditor({ value, onChange, label, complexMode = false, mappin
       else mf.executeCommand(['insert','|#0|']);
     },{capture:true});
     mf.addEventListener('input', () => {
-      if (mf.value.length > 500 && mf.value.length >= valueRef.current.length) {
+      if (mf.value.length > EXPRESSION_LIMITS.sourceLength && mf.value.length >= valueRef.current.length) {
         mf.setValue(valueRef.current, { silenceNotifications: true });
-        setError('Выражение слишком длинное (максимум 500 символов). Ввод отклонён.');
+        setError(`Выражение слишком длинное (максимум ${EXPRESSION_LIMITS.sourceLength} символов). Ввод отклонён.`);
         return;
       }
       setError('');
@@ -40,7 +41,7 @@ export function MathEditor({ value, onChange, label, complexMode = false, mappin
       callback.current(mf.value);
     });
     host.current!.append(mf); field.current = mf;
-    mf.inlineShortcuts={...mf.inlineShortcuts,notin:'\\notin'};
+    mf.inlineShortcuts={...mf.inlineShortcuts,notin:'\\notin',and:'\\land',or:'\\lor'};
     const untrack=trackEditor(mf,()=>mappingRef.current?'mapping':complexRef.current?'complex':'real');
     return () => { untrack();mf.remove(); field.current = null; };
   }, []);

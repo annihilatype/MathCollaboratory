@@ -24,7 +24,8 @@ export function sampleImage(curve:ParametricCurve,map:ComplexMapping,view:Viewpo
       const margin=(view[1]-view[3])*2;
       if([['re',view[0]-margin,-1],['re',view[2]+margin,1],['im',view[3]-margin,-1],['im',view[1]+margin,1]].some(([key,edge,sign])=>[pa,pb,pm,pq].every(p=>Number(sign)*(p![key as 're'|'im']-Number(edge))>0))){gap();return;}
       const linear=(t:number)=>({re:pa.re+(pb.re-pa.re)*t,im:pa.im+(pb.im-pa.im)*t});
-      if(distance(pm,linear(.5))<.7 && distance(pq,linear(.38196601125))<.7 && distance(pa,pb)<100){push(pa);push(pb);return;}
+      const continuous=!map.continuous||[[a,q],[q,m],[m,b]].every(([u,v])=>map.continuous!(curve(u),curve(v)));
+      if(continuous&&distance(pm,linear(.5))<.7 && distance(pq,linear(.38196601125))<.7 && distance(pa,pb)<100){push(pa);push(pb);return;}
     }
     if(depth===0 || evaluations>=budget){truncated ||= evaluations>=budget;gap();return;}
     if(!pa&&!pb&&!pm&&!pq){gap();return;}

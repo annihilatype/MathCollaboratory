@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import {EXPRESSION_LIMITS} from '../src/core/limits';
 
 async function setFormula(page: Page, value: string, index = 0) {
   await page.locator('math-field').nth(index).evaluate((field, value) => {
@@ -15,7 +16,7 @@ test('long input is rejected without losing any saved work', async ({ page }) =>
   await page.getByRole('button', { name: '+ Создать ползунок b', exact: true }).click();
   await page.getByRole('button', { name: 'Тёмная тема', exact: true }).click();
   const before = await saved(page);
-  await setFormula(page, 'x'.repeat(501));
+  await setFormula(page, 'x'.repeat(EXPRESSION_LIMITS.sourceLength+1));
   await expect(page.getByRole('alert')).toContainText('Ввод отклонён');
   expect(await saved(page)).toEqual(before);
   await page.reload();
@@ -23,18 +24,18 @@ test('long input is rejected without losing any saved work', async ({ page }) =>
 });
 
 test('recovers a damaged record without resetting healthy records', async ({ page }) => {
-  await page.addInitScript(() => {
+  await page.addInitScript((limit) => {
     if (sessionStorage.getItem('seed-damaged')) return;
     sessionStorage.setItem('seed-damaged', '1');
     const s = JSON.parse(localStorage.getItem('mathcollaboratory.v1')!);
-    s.theme = 'dark'; s.expressions.push(null, { ...s.expressions[0], id: 'long', latex: 'x'.repeat(501) });
+    s.theme = 'dark'; s.expressions.push(null, { ...s.expressions[0], id: 'long', latex: 'x'.repeat(limit+1) });
     localStorage.setItem('mathcollaboratory.v1', JSON.stringify(s));
-  });
+  },EXPRESSION_LIMITS.sourceLength);
   await page.reload();
   await expect(page.locator('math-field')).toHaveCount(3);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   expect((await saved(page)).expressions[0].latex).toBe('\\frac{x^2}{4}-2');
-  expect((await saved(page)).expressions[2].latex).toHaveLength(501);
+  expect((await saved(page)).expressions[2].latex).toHaveLength(EXPRESSION_LIMITS.sourceLength+1);
   await expect(page.getByRole('alert')).toContainText('слишком длинное');
   await setFormula(page, 'x^2', 2);
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -158,7 +159,7 @@ test('keyboard editing through the browser persists without direct value assignm
   await page.keyboard.insertText('2');
   await expect.poll(async () => (await saved(page)).expressions[2].latex).toBe('x+2');
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
-  await page.evaluate(() => navigator.clipboard.writeText('x'.repeat(501)));
+  await page.evaluate(limit => navigator.clipboard.writeText('x'.repeat(limit+1)),EXPRESSION_LIMITS.sourceLength);
   await page.keyboard.press('Control+V');
   await expect(page.getByRole('alert')).toContainText('Ввод отклонён');
   expect((await saved(page)).expressions[2].latex).toBe('x+2');

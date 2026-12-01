@@ -1,12 +1,14 @@
+import {normalizeFunctionNotation} from './functionNotation';
+import {checkSourceLength,EXPRESSION_LIMITS} from '../limits';
 import {REAL_FUNCTIONS} from '../operations';
 import {normalizeOperationLatex} from './operationLatex';
 const functions=REAL_FUNCTIONS;
 /** Small, explicit LaTeX grammar. Unknown commands never reach the evaluator. */
 export function latexToExpression(latex: string): string {
-  if (latex.length > 500) throw new Error('Выражение слишком длинное (максимум 500 символов).');
+  checkSourceLength(latex);
   let source = normalizeOperationLatex(latex).trim().replace(/^y\s*=/, '').replace(/\\(?:left|right)/g, '')
     .replace(/\\[,;! ]/g, '').replace(/\\(?:operatorname|mathrm)\{(sin|cos|tan|ln|log|exp|abs|e)\}/g, '$1');
-  let i = 0;
+  let i = 0, depth = 0;
   function group(): string {
     while (source[i] === ' ') i++;
     if (source[i] !== '{') throw new Error('Ожидаются фигурные скобки у дроби или корня.');
@@ -19,6 +21,7 @@ export function latexToExpression(latex: string): string {
     if(/[a-zA-Z0-9]/.test(source[i] ?? '') && i<source.length)return '('+source[i++]+')';
     const command=/^\\(frac|dfrac|tfrac)(?![a-zA-Z])/.exec(source.slice(i));
     if(command){i+=command[0].length;return '('+fractionArgument()+'/'+fractionArgument()+')';}
+    if(/^\\sqrt(?![A-Za-z])/.test(source.slice(i))){i+=5;return '(sqrt'+rootArgument()+')';}
     throw new Error('У дроби нужны числитель и знаменатель: \\frac{1}{x}.');
   }
   // MathLive emits single-token TeX roots such as \sqrt4 and \sqrt x.
@@ -29,12 +32,13 @@ export function latexToExpression(latex: string): string {
     }
   }
   function read(nested = false): string {
+    if(++depth>EXPRESSION_LIMITS.delimiters)throw new Error('Выражение слишком сложное: превышена глубина вложенности.');
     let out = '';
     while (i < source.length) {
       const c = source[i++];
       if (c === '}') {
         if (!nested) throw new Error('Лишняя закрывающая скобка.');
-        return out;
+        depth--;return out;
       }
       if (c === '{') { out += '(' + read(true) + ')'; continue; }
       if (c === '\\') {
@@ -59,7 +63,7 @@ export function latexToExpression(latex: string): string {
       } else out += c;
     }
     if (nested) throw new Error('Не закрыта фигурная скобка.');
-    return out;
+    depth--;return out;
   }
   let result = read();
   let open = false;
@@ -73,45 +77,6 @@ export function latexToExpression(latex: string): string {
   });
   if (!result.trim()) throw new Error('Введите функцию от x.');
   if (/[^a-zA-Z0-9_+\-*/^().\s]/.test(result)) throw new Error('Поддерживаются функции y = f(x), числа и арифметические операции.');
-  result = normalizeFunctions(result);
-  return result;
-}
-
-// Consume complete powers and balanced arguments, rather than rewriting with a
-// regex that cannot distinguish sin(x²) from sin²(x) or nested parentheses.
-function normalizeFunctions(source: string): string {
-  const tokens = source.match(/[a-zA-Z][a-zA-Z0-9_]*|(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?|[^\s]/g) ?? [];
-  let i = 0;
-  const ambiguous = () => new Error('Укажите аргумент функции в скобках, например sin(2x) или sin(x^2).');
-  function atom(): string {
-    const token = tokens[i++];
-    if (!token) throw ambiguous();
-    if (token === '(') {
-      let content = '';
-      while (i < tokens.length && tokens[i] !== ')') content += ' ' + next();
-      if (tokens[i++] !== ')') throw ambiguous();
-      return '(' + content + ')';
-    }
-    if (Object.hasOwn(functions, token)) {
-      let exponent = '';
-      if (tokens[i] === '^') { i++; exponent = power(); }
-      const explicit = tokens[i] === '(';
-      if (exponent && !explicit) throw ambiguous();
-      if (!explicit && !/^(?:[a-zA-Z]|\d|\.)/.test(tokens[i] ?? '')) throw ambiguous();
-      const argument = explicit ? atom() : power();
-      if (!explicit && tokens[i] && !['+', '-', '*', '/', '^', ')'].includes(tokens[i])) throw ambiguous();
-      const call = token + '(' + argument + ')';
-      return exponent ? '(' + call + ')^(' + exponent + ')' : call;
-    }
-    return token;
-  }
-  function power(): string {
-    let value = atom();
-    if (tokens[i] === '^') { i++; value += '^' + power(); }
-    return value;
-  }
-  function next(): string { return atom(); }
-  let result = '';
-  while (i < tokens.length) result += ' ' + next();
+  result = normalizeFunctionNotation(result,functions);
   return result;
 }

@@ -4,11 +4,11 @@ export interface Expression { id: string; latex: string; color: string; visible:
 export interface Parameter { value: number; min: number; max: number; step: number; positive?:boolean; integer?:boolean }
 export interface MappingState { enabled:boolean; latex:string; viewport:Viewport }
 export const initialMapping=():MappingState=>({enabled:false,latex:"z^2",viewport:[...COMPLEX_VIEW]});
-export interface AppState { version: 1; expressions: Expression[]; parameters: Record<string, Parameter>; theme: 'light' | 'dark'; mode: 'real' | 'complex'; mapping:MappingState; realViewport: Viewport; complex: { expressions: Expression[]; viewport: Viewport } }
+export interface AppState { version: 1; syntaxVersion?:2; expressions: Expression[]; parameters: Record<string, Parameter>; theme: 'light' | 'dark'; mode: 'real' | 'complex'; mapping:MappingState; realViewport: Viewport; complex: { expressions: Expression[]; viewport: Viewport } }
 export const COLORS = ['#7561d9', '#e18a37', '#239f91', '#d75478', '#3983ce', '#ae6ab9'];
 export const STORAGE_KEY = 'mathcollaboratory.v1';
 export const initialComplex = () => ({ expressions: [{ id: 'complex-point', latex: 'z=2+3i', color: COLORS[0], visible: true }, { id: 'complex-circle', latex: '|z|=2', color: COLORS[1], visible: true }], viewport: [...COMPLEX_VIEW] as Viewport });
-export const initialState = (): AppState => ({ version: 1, theme: 'light', mode: 'real', mapping:initialMapping(), realViewport: [...REAL_VIEW], complex: initialComplex(), parameters: { a: { value: 2, min: -5, max: 5, step: 0.1 } }, expressions: [
+export const initialState = (): AppState => ({ version: 1, syntaxVersion:2, theme: 'light', mode: 'real', mapping:initialMapping(), realViewport: [...REAL_VIEW], complex: initialComplex(), parameters: { a: { value: 2, min: -5, max: 5, step: 0.1 } }, expressions: [
   { id: 'quadratic', latex: '\\frac{x^2}{4}-2', color: COLORS[0], visible: true },
   { id: 'sine', latex: 'a\\sin(x)', color: COLORS[1], visible: true },
 ] });
@@ -60,11 +60,15 @@ export function decodeState(raw: string | null): AppState {
     const complexDefaults = initialComplex();
     const complexExpressions = s.complex && Array.isArray(s.complex.expressions)
       ? recoverExpressions(s.complex.expressions) : complexDefaults.expressions;
-    return { version: 1, theme: s.theme === 'dark' ? 'dark' : 'light', expressions, parameters,
+    // v0.6.3 recognizes bare iz/zi as products. Existing declared parameters
+    // with those names remain explicit identifiers; original values are retained.
+    const explicit=(text:string)=>s.syntaxVersion===undefined?text.replace(/\\(?:mathrm|mathit|mathbf|mathsf)\{[A-Za-z]+\}|(?<![A-Za-z_])([iz]{2,16})(?![A-Za-z0-9_])/g,n=>!n.startsWith('\\')&&Object.hasOwn(parameters,n)?`\\mathrm{${n}}`:n):text;
+    const restored=complexExpressions.map(e=>({...e,latex:explicit(e.latex)}));
+    return { version: 1, syntaxVersion:2, theme: s.theme === 'dark' ? 'dark' : 'light', expressions, parameters,
       mode: s.mode === 'complex' ? 'complex' : 'real',
-      mapping:{enabled:s.mapping?.enabled===true,latex:typeof s.mapping?.latex==='string'?s.mapping.latex:initialMapping().latex,viewport:validViewport(s.mapping?.viewport)?s.mapping.viewport:initialMapping().viewport},
+      mapping:{enabled:s.mapping?.enabled===true,latex:typeof s.mapping?.latex==='string'?explicit(s.mapping.latex):initialMapping().latex,viewport:validViewport(s.mapping?.viewport)?s.mapping.viewport:initialMapping().viewport},
       realViewport: validViewport(s.realViewport) ? s.realViewport : [...REAL_VIEW],
-      complex: { expressions: complexExpressions, viewport: validViewport(s.complex?.viewport) ? s.complex.viewport : complexDefaults.viewport } };
+      complex: { expressions: restored, viewport: validViewport(s.complex?.viewport) ? s.complex.viewport : complexDefaults.viewport } };
 
   } catch { return initialState(); }
 }

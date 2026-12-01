@@ -14,8 +14,8 @@ export const validComplexParameter=(name:string)=>validPersistedComplexParameter
 // Lexical sugar only; the resulting function is handled by the region grammar,
 // never by the numeric evaluator. Endpoints may be complex constant ASTs.
 export function geometrySource(latex:string):{source:string;set:boolean}{
-  const set=setConditions(latex),s=complexSource(set??latex);
-  const source=s.replace(/\bz\s+notin\s*\[([^\[\]]*)\]/g,'excludeSegment(z,$1)').replace(/(?<![<>=!])=(?!=)/g,'==');
+  const set=setConditions(latex),s=complexSource(set??latex,set!==null);
+  const source=s.trim().replace(/\bz\s+notin\s*\[([^\[\]]*)\]/g,'excludeSegment(z,$1)').replace(/(?<![<>=!])=(?!=)/g,'==');
   return {source,set:set!==null};
 }
 export function complexParameters(latex:string):string[]{

@@ -95,3 +95,10 @@
  .complex-workspace,.complex-workspace.has-mapping{height:100%;flex-shrink:1;overflow-y:auto}
  .complex-workspace.has-mapping{grid-template-rows:minmax(330px,1fr) minmax(330px,1fr)}
 }
+
+/* A compact status row outside the source board; the board keeps its interaction area. */
+.predicate-note { padding: .3rem .6rem; flex: 0 0 auto; }
+.predicate-note:empty { display: none; }
+.source-slot:has(.predicate-note)>.graph-panel {min-height:220px;}
+.predicate-note {min-width:0;}
+.predicate-note>.image-precision {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}

@@ -1,15 +1,16 @@
+import {checkNumericLiterals} from './syntax/numericLiterals';
 import {complex,type Complex} from 'mathjs';
 import {readDocument,type MathDocument,type ExpressionSource,type ExpressionRole} from './syntax/document';
 import type {MathematicalObject} from './semantics';
 import {interpretSemantics,type DomainTest} from './syntax/interpret';
 import {buildRealEvaluator,type ParsedExpression} from './evaluation/real';
-import {buildComplexProgram,type ComplexProgram} from './evaluation/complex';
+import {buildComplexProgram,type ComplexProgram,type NumericalEvaluationOptions} from './evaluation/complex';
 import {prepareGeometry,type GeometryProgram} from './geometry/parse';
 import {bindMappingAst} from './mapping/compile';
 import type {ComplexMapping} from './mapping/types';
 import type {ComplexGeometry} from './geometry/types';
 import type {ComplexCoordinate,RealScope} from './types';
-import {diagnosis} from './diagnostics';
+import {diagnosis,MathDiagnostic} from './diagnostics';
 import {approximate,diagnosticOf,inputError,uncertain,type MathResult,type Validation} from './results';
 interface ProgramBase {document:MathDocument;semantics:MathematicalObject;domainTests:readonly DomainTest[]}
 export interface CompiledReal extends ProgramBase {kind:'real';fast:ParsedExpression}
@@ -25,6 +26,8 @@ function compile(source:string|ExpressionSource,role:ExpressionRole):Validation<
  try{
   const {object:semantics,tests:domainTests}=interpretSemantics(document),base={document,semantics,domainTests};
   let program:CompiledExpression;
+  if(role!=='geometry'){let condition=false;document.ast.traverse(n=>{if(n.type==='RelationalNode'||n.type==='OperatorNode'&&['<','<=','>','>=','==','!=','and','or'].includes((n as import('mathjs').MathNode&{op:string}).op))condition=true;});if(condition)throw new MathDiagnostic('operation','predicate-in-scalar','Условие не является числовым значением. Задайте самостоятельную область в {…}; ограничения после формулы пока не реализованы.');}
+  if(role!=='geometry')checkNumericLiterals(document.normalized);
   if(role==='real')program={...base,kind:'real',fast:buildRealEvaluator(document.ast)};
   else if(role==='geometry'){let text=input.notation==='latex'?input.text:document.normalized.replace(/==/g,'=');if(input.notation==='expression'&&/\bexcludeSegment\s*\(/.test(text))text='{z:'+text+'}';program={...base,kind:'geometry',fast:prepareGeometry(text)};}
   else if(role==='mapping')program={...base,kind:'mapping',fast:buildComplexProgram(document.ast,true)};
@@ -50,15 +53,15 @@ export function evaluateReal(program:CompiledReal,x:number,parameters:RealScope=
  const y=program.fast.evaluate(x,parameters);
  return Number.isFinite(y)?approximate(y):uncertain(diagnosis('numeric','undefined-or-overflow','Результат не определён в точке или выходит за точность float64.'));
 }
-function complexPoint(program:CompiledComplex|CompiledMapping,z:Complex|undefined,parameters:RealScope):MathResult<ComplexCoordinate>{
+function complexPoint(program:CompiledComplex|CompiledMapping,z:Complex|undefined,parameters:RealScope,options?:NumericalEvaluationOptions):MathResult<ComplexCoordinate>{
  const scope=parameterScope(program,parameters);if(!scope.ok)return inputError(scope.diagnostic);
- try{const value=program.fast(z,parameters);return approximate({re:value.re,im:value.im});}
+ try{const value=program.fast(z,parameters,options);return approximate({re:value.re,im:value.im});}
  catch(e){const reason=diagnosticOf(e,'numeric');return reason.kind==='operation'?{kind:'unsupported',reason,diagnostics:[reason]}:uncertain(reason);}
 }
-export function evaluateComplex(program:CompiledComplex,parameters:RealScope={}):MathResult<ComplexCoordinate>{return complexPoint(program,undefined,parameters);}
-export function evaluateMapping(program:CompiledMapping,z:ComplexCoordinate,parameters:RealScope={}):MathResult<ComplexCoordinate>{
+export function evaluateComplex(program:CompiledComplex,parameters:RealScope={},options?:NumericalEvaluationOptions):MathResult<ComplexCoordinate>{return complexPoint(program,undefined,parameters,options);}
+export function evaluateMapping(program:CompiledMapping,z:ComplexCoordinate,parameters:RealScope={},options?:NumericalEvaluationOptions):MathResult<ComplexCoordinate>{
  if(!z||!Number.isFinite(z.re)||!Number.isFinite(z.im))return inputError(diagnosis('syntax','invalid-point','Координаты должны быть конечными.'));
- return complexPoint(program,complex(z.re,z.im),parameters);
+ return complexPoint(program,complex(z.re,z.im),parameters,options);
 }
 export function bindMapping(program:CompiledMapping,parameters:RealScope={}):Validation<ComplexMapping>{
  const scope=parameterScope(program,parameters);if(!scope.ok)return scope;

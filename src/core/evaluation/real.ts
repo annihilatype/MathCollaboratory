@@ -1,3 +1,4 @@
+import {EXPRESSION_LIMITS,complexityError} from '../limits';
 import {validRealParameter} from '../parameters';
 import {latexToExpression} from '../syntax/realLatex';
 export {latexToExpression} from '../syntax/realLatex';
@@ -21,7 +22,7 @@ export function buildRealEvaluator(root:MathNode):ParsedExpression {
   let count = 0;
   type Evaluator = (x: number, p: Record<string, number>) => number;
   function build(node: MathNode): Evaluator {
-    if (++count > 150) throw new Error('Выражение слишком сложное.');
+    if (++count > EXPRESSION_LIMITS.astNodes) throw complexityError();
     const n = node as MathNode & { value: number; name: string; content: MathNode; args: MathNode[]; op: string; fn: MathNode };
     if (node.type === 'ConstantNode' && typeof n.value === 'number' && Number.isFinite(n.value)) return () => n.value;
     if (node.type === 'ParenthesisNode') return build(n.content);
